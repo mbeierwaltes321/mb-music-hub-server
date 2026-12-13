@@ -67,6 +67,9 @@ public class ConnectionControllerTests extends BaseTest {
     @MockitoBean
     private ValkeyClient mockValkeyClient;
 
+    @MockitoBean
+    private ConnectionService mockConnectionService;
+
     private static SpotifyApiGateway mockApiGateway;
 
     //#endregion
@@ -317,7 +320,7 @@ public class ConnectionControllerTests extends BaseTest {
             
         doThrow(IOException.class).when(mockResponse).sendRedirect(anyString());
 
-        ConnectionController mockController = new ConnectionController(mockApiConnection, mockValkeyClient);
+        ConnectionController mockController = new ConnectionController(mockApiConnection, mockValkeyClient, mockConnectionService);
 
         var exception = assertThrows(CompletionException.class,
             () -> mockController.generateSpotifyAuthToken(SUCCESSFUL_CODE, STATE, mockResponse).join());
@@ -338,7 +341,7 @@ public class ConnectionControllerTests extends BaseTest {
         when(mockValkeyClient.upsertSpotifyAPITokenAsync(any(UUID.class), any(SpotifyTokenInfo.class)))
             .thenReturn(CompletableFuture.completedFuture(true));
 
-        ConnectionController connectionController = new ConnectionController(mockApiConnection, mockValkeyClient);
+        ConnectionController connectionController = new ConnectionController(mockApiConnection, mockValkeyClient, mockConnectionService);
 
         connectionController.generateSpotifyAuthToken(SUCCESSFUL_CODE, STATE, mockResponse).join();
 
@@ -357,7 +360,7 @@ public class ConnectionControllerTests extends BaseTest {
         when(mockValkeyClient.upsertSpotifyAPITokenAsync(any(UUID.class), any(SpotifyTokenInfo.class)))
             .thenReturn(CompletableFuture.completedFuture(true));
 
-        ConnectionController connectionController = new ConnectionController(mockApiConnection, mockValkeyClient);
+        ConnectionController connectionController = new ConnectionController(mockApiConnection, mockValkeyClient, mockConnectionService);
 
         connectionController.generateSpotifyAuthToken(SUCCESSFUL_CODE, STATE, mockResponse).join();
 

@@ -11,7 +11,9 @@ import java.util.HashMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.apache.hc.core5.http.ParseException;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,13 +41,16 @@ public class ConnectionController {
 
     private ValkeyClient valkeyClient;
 
+    private ConnectionService connectionService;
+
     //#endregion
 
     //#region Constructor
 
-    public ConnectionController(SpotifyApiConnection spotifyConnection, ValkeyClient valkeyClient) {
+    public ConnectionController(SpotifyApiConnection spotifyConnection, ValkeyClient valkeyClient, ConnectionService connectionService) {
         this.spotifyConnection = spotifyConnection;
         this.valkeyClient = valkeyClient;
+        this.connectionService = connectionService;
     }
 
     //#endregion
@@ -182,6 +187,43 @@ public class ConnectionController {
                     throw new RuntimeException("Error redirecting to the front end");
                 }
             });
+    }
+
+    /**
+     * This endpoint logs the user out of spotify and clears the necessary cookies
+     * @param sessionIdCookie The cookie containing the session id to clear
+     * @return
+     * @throws InvalidSessionIdException 
+     */
+    @PostMapping("/spotifylogout")
+    public CompletableFuture<Boolean> logOutSpotifyUser(
+        @CookieValue(name = ConnectionUtils.SPOTIFY_COOKIE_NAME) Cookie sessionIdCookie,
+        @CookieValue(name = ConnectionUtils.LOGGED_IN_COOKIE_NAME) Cookie loggedInCookie,
+        HttpServletResponse response
+    ) throws InvalidSessionIdException {
+            if (sessionIdCookie.getValue() == null || sessionIdCookie.getValue() == "") {
+                throw new InvalidSessionIdException("Invalid Session ID");
+            }
+
+            UUID sessionId = UUID.fromString(sessionIdCookie.getValue());
+
+            return connectionService.logOutSpotifyUserAsync(sessionId)
+                .thenApply(success -> {
+                    if (!success) {
+                        return false;
+                    }
+
+                    Cookie overwriteLoginCookie = new Cookie(ConnectionUtils.LOGGED_IN_COOKIE_NAME, null);
+                    overwriteLoginCookie.setSecure(false);
+                    overwriteLoginCookie.setHttpOnly(false);
+                    overwriteLoginCookie.setAttribute("SameSite", "Lax");
+                    overwriteLoginCookie.setMaxAge(TimeUtils.WEEK_SECONDS);
+                    overwriteLoginCookie.setPath("/");
+
+                    response.addCookie(overwriteLoginCookie);
+
+                    return true;
+                });
     }
 
     /**
